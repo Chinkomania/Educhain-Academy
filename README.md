@@ -1,4 +1,4 @@
-![CI](https://github.com/Primex-hub/Educhain-Academy/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Primex-tech-labs/Educhain-Academy/actions/workflows/ci.yml/badge.svg)
 
 # Educhain-Academy
 
@@ -200,7 +200,7 @@ Full formula documentation with worked examples: [docs/scoring-spec.md](docs/sco
 
 ```bash
 # Clone the repo
-git clone https://github.com/Primex-hub/Educhain-Academy
+git clone https://github.com/Primex-tech-labs/Educhain-Academy
 cd Educhain-Academy
 
 # Install TypeScript dependencies
@@ -367,7 +367,7 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and 
 
 ### How to contribute
 
-1. Browse [open issues](https://github.com/Primex-hub/Educhain-Academy/issues) — look for `good first issue` to start
+1. Browse [open issues](https://github.com/Primex-tech-labs/Educhain-Academy/issues) — look for `good first issue` to start
 2. Comment on the issue to signal you're working on it
 3. Fork the repo and create a branch: `git checkout -b feat/your-feature`
 4. Write your code with tests — `cargo test --workspace` must pass
