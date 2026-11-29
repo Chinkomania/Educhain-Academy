@@ -49,5 +49,5 @@ SDK, and CI that builds and tests everything.
 ## How to get involved
 
 1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
-2. Browse issues labeled [`good first issue`](https://github.com/Primex-hub/Educhain-Academy/labels/good%20first%20issue).
+2. Browse issues labeled [`good first issue`](https://github.com/Primex-tech-labs/Educhain-Academy/labels/good%20first%20issue).
 3. Comment on the issue you want and wait to be assigned before opening a PR.
