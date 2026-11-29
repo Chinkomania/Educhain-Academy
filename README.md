@@ -334,7 +334,7 @@ console.log(score.score); // e.g. 612
 | TypeScript SDK          | 🚧 In progress | `getScore` done, rest open           |
 | CLI tool                | 📋 Planned     |                                      |
 | Cross-contract vc_count | 📋 Planned     |                                      |
-| ZK proof layer          | 📋 Research    |                                      |
+| ZK proof layer          | 📋 Research    | See [zk-research.md](docs/zk-research.md) |
 | Governance contract     | 📋 Planned     |                                      |
 
 ---

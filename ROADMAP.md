@@ -32,7 +32,7 @@ SDK, and CI that builds and tests everything.
 
 ## Phase 4 — Privacy
 
-- [ ] Research spike: ZK selective disclosure ("Skill Score > 650" without revealing the number)
+- [x] Research spike: ZK selective disclosure ("Skill Score > 650" without revealing the number) — see [`docs/zk-research.md`](docs/zk-research.md)
 - [ ] Design an off-chain credential holder wallet
 
 ## Phase 5 — Governance
