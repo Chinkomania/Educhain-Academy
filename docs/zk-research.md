@@ -2,8 +2,8 @@
 
 **Document Status:** Research & Architecture Proposal (Phase 4 Privacy Spike)  
 **Author:** `@sparkysolutions10-pixel`  
-**Target:** `Primex-hub/Educhain-Academy`  
-**Issue Reference:** [#11](https://github.com/Primex-hub/Educhain-Academy/issues/11)  
+**Target:** `Primex-tech-labs/Educhain-Academy`  
+**Issue Reference:** [#11](https://github.com/Primex-tech-labs/Educhain-Academy/issues/11)  
 
 ---
 
