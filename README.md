@@ -151,15 +151,13 @@ Maintains an on-chain list of revoked credential hashes.
 
 ## Deployed contracts
 
-### Testnet
-
-| Contract            | Address                                                    | Explorer                                                                                                          |
-| ------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| identity-oracle     | `CXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX` | [view](https://stellar.expert/explorer/testnet/contract/CXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX) |
-| credit-oracle       | `CXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX` | [view](https://stellar.expert/explorer/testnet/contract/CXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX) |
-| revocation-registry | `CXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX` | [view](https://stellar.expert/explorer/testnet/contract/CXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX) |
-
-Full deployment record: [deployments.testnet.json](deployments.testnet.json). Run `bash scripts/deploy.sh` to deploy your own instance.
+> **No public deployment yet.** This repository does not ship live testnet
+> addresses; the contract IDs are written per instance to
+> [`deployments.testnet.json`](deployments.testnet.json) after you deploy. The
+> `CXXXX…` values that appear in examples are placeholders. Run
+> `bash scripts/deploy.sh` to deploy your own instance; verified IDs will be
+> published in
+> [#26](https://github.com/Primex-tech-labs/Educhain-Academy/issues/26).
 
 ---
 
@@ -337,7 +335,7 @@ console.log(score.score); // e.g. 612
 | Component               | Status         | Notes                                |
 | ----------------------- | -------------- | ------------------------------------ |
 | identity-oracle         | ✅ Complete    | All functions implemented and tested |
-| credit-oracle           | ✅ Complete    | Scoring formula live on testnet      |
+| credit-oracle           | ✅ Complete    | Scoring formula implemented & tested |
 | revocation-registry     | ✅ Complete    | Batch revocation supported           |
 | TypeScript SDK          | 🚧 In progress | `getScore` done, rest open           |
 | CLI tool                | 📋 Planned     |                                      |
@@ -350,7 +348,7 @@ console.log(score.score); // e.g. 612
 ## Roadmap
 
 **Phase 1 — Foundation (current)**
-Three core contracts deployed on testnet. TypeScript SDK for score reading. Passing CI.
+Three core contracts implemented and tested; deploy your own instance with `scripts/deploy.sh`. TypeScript SDK for score reading. Passing CI.
 
 **Phase 2 — SDK & tooling (contributors)**
 Full TypeScript SDK with DID creation, VC issuance, and revocation. CLI tool for developers.
