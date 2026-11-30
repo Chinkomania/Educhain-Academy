@@ -6,6 +6,8 @@ A decentralized learning-credential and skill-scoring protocol built on Stellar.
 
 **Status:** This project is in active development. See [Contributing](#contributing) to get started.
 
+> [Drips Wave submission readiness](./DRIPS_WAVE.md)
+
 ## Table of contents
 
 - [The problem](#the-problem)
