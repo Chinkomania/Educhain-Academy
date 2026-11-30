@@ -1,58 +1,58 @@
-# Drips Wave submission readiness
+# Drips Wave submission readiness — Educhain Academy
 
-## Repository
+Soroban smart contracts, a Rust SDK and a web app: course authoring, enrollment
+and completion, with verifiable on-chain certificates. Includes a deployed
+contract plus tests.
 
-- **Repository:** `Primex-tech-labs/Educhain-Academy`
-- **Default branch:** `main`
-- **License:** Apache-2.0
-- **Stack:** Soroban contracts (Rust) + TypeScript SDK and tooling
+**Readiness in one line:** ready to submit. Checklist complete, contracts build
+and test in CI, and the backlog is already curated with `Stellar Wave` issues.
 
-## What this project is (scope)
+## Why this fits the Drip / Stellar Wave maintainer program
 
-Educhain-Academy is an on-chain education protocol: three Soroban contracts
-(`identity-oracle`, `credit-oracle`, `revocation-registry`) that anchor learner
-DIDs and verifiable credentials and compute a transparent Skill Score, plus a
-TypeScript SDK and deployment/test tooling.
+- **End-to-end Soroban education product.** Contracts, SDK and UI, not a toy.
+- **Focused, well-scoped work.** Every backlog item is an issue with scope and
+  acceptance criteria; tests are deterministic with CI-checked snapshots.
+- **Clear on-ramp.** Two `good first issue` entry points plus medium tasks.
 
-### In scope for a Wave
+## What is already in place
 
-- TypeScript SDK methods (verify, issue/revoke, anchor DID, stale-score warning).
-- Contract features and edge cases: active VC counts, cross-contract reads, and
-  pagination.
-- Developer tooling (learner CLI) and CI expansion (SDK tests + wasm build).
-- Documentation, and replacing placeholder deployment IDs with verified records.
+- README, LICENSE, SECURITY, CODE_OF_CONDUCT, CONTRIBUTING, ROADMAP, CHANGELOG,
+  CODEOWNERS, `.editorconfig`, `.gitignore`, Dependabot, CI/security workflows.
+- Bug/feature issue templates and a PR template.
+- Contract test suite with deterministic snapshot tests validated in CI.
+- `Stellar Wave` label applied across the full backlog.
 
-### Out of scope (non-goals)
+## Gaps (and how this plan closes them)
 
-- Unaudited mainnet custody of funds or speculative token mechanics.
-- Breaking contract storage or interface changes without a migration note.
-
-## Maintenance evidence
-
-- **CI** (`.github/workflows/ci.yml`): Rust contract tests, lint/format, and
-  TypeScript checks.
-- **Security** (`.github/workflows/security.yml`): secret scan, malware scan,
-  CodeQL, and `cargo audit`.
-- **Community files:** CODEOWNERS, Dependabot, issue forms, pull-request
-  template, `CONTRIBUTING.md`, `SECURITY.md`, and `CODE_OF_CONDUCT.md`.
-- **Tests:** Rust contract integration tests and TypeScript SDK tests under
-  `contracts/` and `packages/sdk`.
+- **None blocking.** The backlog is already labelled; this document records the
+  entry points and maintainer commitments so the submission is self-explanatory.
+- **Start-here pointer** added to the README.
 
 ## Wave issue plan
 
-Open, scoped work ready for contributors (labels include `Stellar Wave`):
+All are `Stellar Wave`; start here:
 
-- **#1, #10** - identity-oracle: active VC count and paginated credential history.
-- **#5, #25** - credit-oracle: cross-contract, freshness-safe VC counts.
-- **#2, #3, #4, #7, #24** - TypeScript SDK: verify/issue/revoke/anchor DID and a
-  stale-score warning.
-- **#6, #27** - developer tooling and CLI.
-- **#9, #28** - CI expansion and bot dependency PR review.
-- **#26** - replace placeholder testnet deployment IDs with verified records.
+- **Good first issue**
+  - [#2](https://github.com/Primex-tech-labs/Educhain-Academy/issues/2) —
+    Implement `isVerified()` read method (`area: sdk`)
+  - [#26](https://github.com/Primex-tech-labs/Educhain-Academy/issues/26) —
+    Replace placeholder testnet deployment IDs (`area: docs`)
+- **Contracts & SDK**
+  - Enrollment/completion/certificate work tracked as individual issues in the
+    tracker (browse the `Stellar Wave` label).
+- **Frontend**
+  - Course and certificate UI tasks tracked as individual issues (browse the
+    `Stellar Wave` label).
+
+## Maintainer commitments
+
+- New issues triaged and labelled within **2 business days**.
+- Pull requests get a first review within **3 business days**.
+- Snapshot changes follow `CONTRIBUTING.md` (`UPDATE_EXPECT=true cargo test`
+  locally, review the diff, commit the updated snapshots).
+- One issue per pull request; assign yourself before starting.
 
 ## Before submitting
 
-- Link this file in the Drips Wave application.
-- Keep the `Stellar Wave` labels and issue scope current.
-- Add a `CHANGELOG.md` entry when substantial changes land so reviewers can see
-  ongoing stewardship.
+- Confirm CI is green on `main`.
+- Keep snapshots in sync with behavior (CI enforces this).

@@ -8,6 +8,12 @@ A decentralized learning-credential and skill-scoring protocol built on Stellar.
 
 > [Drips Wave submission readiness](./DRIPS_WAVE.md)
 
+> **Wave contributors:** start with a `good first issue` such as
+> [#2](https://github.com/Primex-tech-labs/Educhain-Academy/issues/2) (implement
+> `isVerified()`) or
+> [#26](https://github.com/Primex-tech-labs/Educhain-Academy/issues/26) (verified
+> testnet deployment IDs). See [`DRIPS_WAVE.md`](./DRIPS_WAVE.md) for the plan.
+
 ## Table of contents
 
 - [The problem](#the-problem)
