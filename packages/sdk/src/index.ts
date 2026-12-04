@@ -2,14 +2,12 @@ import {
   Contract,
   SorobanRpc,
   TransactionBuilder,
-  Networks,
   BASE_FEE,
   Account,
   scValToNative,
   nativeToScVal,
   Address,
   xdr,
-  Keypair,
 } from "@stellar/stellar-sdk";
 
 export const MIN_SCORE = 300;
@@ -32,8 +30,63 @@ export interface ProtocolConfig {
   simAccount: string;
 }
 
+/**
+ * Factory used to create the Soroban RPC client. The default talks to
+ * `config.rpcUrl`; tests can inject a deterministic fake instead.
+ */
+export type ServerFactory = (rpcUrl: string) => any;
+
 export class EduchainAcademySDK {
-  constructor(private config: ProtocolConfig) {}
+  constructor(
+    private config: ProtocolConfig,
+    private serverFactory: ServerFactory = (url) => new SorobanRpc.Server(url),
+  ) {}
+
+  private createServer(): any {
+    return this.serverFactory(this.config.rpcUrl);
+  }
+
+  private async simulate(server: any, tx: any): Promise<any> {
+    try {
+      return await server.simulateTransaction(tx);
+    } catch (err) {
+      throw new NetworkError(err);
+    }
+  }
+
+  /**
+   * Classify a simulation response. Soroban reports contract-level failures
+   * inside the response body (as `error`) rather than by rejecting, so we map
+   * those strings onto typed errors callers can branch on.
+   */
+  private checkSimulation(sim: any, subjectAddress?: string): void {
+    if (sim === null || typeof sim !== "object") {
+      throw new MalformedResponseError("Simulation returned a non-object response");
+    }
+
+    if (typeof sim.error === "string") {
+      const message = sim.error;
+      if (subjectAddress !== undefined && /score not computed/i.test(message)) {
+        throw new ScoreNotComputedError(subjectAddress);
+      }
+      if (/not found|missing|does not exist|no entry|absent/i.test(message)) {
+        throw new EntryNotFoundError(message);
+      }
+      throw new SimulationError(message);
+    }
+
+    if (sim.result === undefined) {
+      throw new MalformedResponseError("Simulation returned unexpected response");
+    }
+  }
+
+  private simulationRetval(sim: any): xdr.ScVal {
+    const retval = sim.result?.retval;
+    if (!retval) {
+      throw new MalformedResponseError("No return value in simulation result");
+    }
+    return retval;
+  }
 
   /**
    * Anchor a DID document on-chain by storing its IPFS CID.
@@ -46,7 +99,7 @@ export class EduchainAcademySDK {
    * @returns Transaction hash on successful submission
    */
   async anchorDID(subjectKeypair: any, didDocCid: string): Promise<string> {
-    const server = new SorobanRpc.Server(this.config.rpcUrl);
+    const server = this.createServer();
     const contract = new Contract(this.config.identityOracleId);
 
     const publicKey =
@@ -54,9 +107,13 @@ export class EduchainAcademySDK {
         ? subjectKeypair.publicKey()
         : subjectKeypair.publicKey;
 
-    // Get the current account sequence number
-    const accountData = await server.getAccount(publicKey);
-    const sourceAccount = new Account(publicKey, (accountData as any).sequence);
+    let accountData: any;
+    try {
+      accountData = await server.getAccount(publicKey);
+    } catch (err) {
+      throw new NetworkError(err);
+    }
+    const sourceAccount = new Account(publicKey, accountData.sequence);
 
     const tx = new TransactionBuilder(sourceAccount, {
       fee: BASE_FEE,
@@ -72,29 +129,23 @@ export class EduchainAcademySDK {
       .setTimeout(30)
       .build();
 
-    // Simulate to ensure the call succeeds
-    const sim = await server.simulateTransaction(tx);
+    const sim = await this.simulate(server, tx);
+    this.checkSimulation(sim);
 
-    if (SorobanRpc.Api.isSimulationError(sim)) {
-      throw new Error(`Simulation failed: ${sim.error}`);
-    }
-
-    if (!SorobanRpc.Api.isSimulationSuccess(sim)) {
-      throw new Error("Simulation returned unexpected response");
-    }
-
-    // Apply simulation result and prepare the transaction
-    const preparedTx = (SorobanRpc.Api as any).assembleTransaction(
-      tx,
-      sim,
-    ).build();
+    const preparedTx = (SorobanRpc.Api as any).assembleTransaction(tx, sim).build();
     preparedTx.sign(subjectKeypair);
 
-    // Submit to the network
-    const response = await server.sendTransaction(preparedTx);
+    let response: any;
+    try {
+      response = await server.sendTransaction(preparedTx);
+    } catch (err) {
+      throw new NetworkError(err);
+    }
 
     if (response.status !== "PENDING") {
-      throw new Error(`Transaction submission failed: ${response.errorResult}`);
+      throw new SdkError(
+        `Transaction submission failed: ${String(response.errorResult)}`,
+      );
     }
 
     return response.hash;
@@ -108,15 +159,15 @@ export class EduchainAcademySDK {
    *
    * @param issuerKeypair - Stellar keypair of the credential issuer
    * @param subjectAddress - Stellar G... address of the credential subject
-   * @param vcHash - SHA-256 hash of the verifiable credential
+   * @param vcHash - SHA-256 hash of the verifiable credential (Buffer or Uint8Array)
    * @returns Transaction hash on successful submission
    */
   async issueVC(
     issuerKeypair: any,
     subjectAddress: string,
-    vcHash: Buffer,
+    vcHash: Uint8Array,
   ): Promise<string> {
-    const server = new SorobanRpc.Server(this.config.rpcUrl);
+    const server = this.createServer();
     const contract = new Contract(this.config.identityOracleId);
 
     const publicKey =
@@ -124,11 +175,14 @@ export class EduchainAcademySDK {
         ? issuerKeypair.publicKey()
         : issuerKeypair.publicKey;
 
-    // Get the current account sequence number
-    const accountData = await server.getAccount(publicKey);
-    const sourceAccount = new Account(publicKey, (accountData as any).sequence);
+    let accountData: any;
+    try {
+      accountData = await server.getAccount(publicKey);
+    } catch (err) {
+      throw new NetworkError(err);
+    }
+    const sourceAccount = new Account(publicKey, accountData.sequence);
 
-    // Convert vcHash Buffer to ScVal
     const hashScVal = nativeToScVal(new Uint8Array(vcHash), { type: "bytes" });
 
     const tx = new TransactionBuilder(sourceAccount, {
@@ -146,29 +200,23 @@ export class EduchainAcademySDK {
       .setTimeout(30)
       .build();
 
-    // Simulate to ensure the call succeeds
-    const sim = await server.simulateTransaction(tx);
+    const sim = await this.simulate(server, tx);
+    this.checkSimulation(sim);
 
-    if (SorobanRpc.Api.isSimulationError(sim)) {
-      throw new Error(`Simulation failed: ${sim.error}`);
-    }
-
-    if (!SorobanRpc.Api.isSimulationSuccess(sim)) {
-      throw new Error("Simulation returned unexpected response");
-    }
-
-    // Apply simulation result and prepare the transaction
-    const preparedTx = (SorobanRpc.Api as any).assembleTransaction(
-      tx,
-      sim,
-    ).build();
+    const preparedTx = (SorobanRpc.Api as any).assembleTransaction(tx, sim).build();
     preparedTx.sign(issuerKeypair);
 
-    // Submit to the network
-    const response = await server.sendTransaction(preparedTx);
+    let response: any;
+    try {
+      response = await server.sendTransaction(preparedTx);
+    } catch (err) {
+      throw new NetworkError(err);
+    }
 
     if (response.status !== "PENDING") {
-      throw new Error(`Transaction submission failed: ${response.errorResult}`);
+      throw new SdkError(
+        `Transaction submission failed: ${String(response.errorResult)}`,
+      );
     }
 
     return response.hash;
@@ -182,16 +230,14 @@ export class EduchainAcademySDK {
    * @param subjectAddress - Stellar G... address of the subject
    * @returns Parsed ScoreRecord
    * @throws {ScoreNotComputedError} If the score has not been computed for this address
+   * @throws {EntryNotFoundError} If the RPC reports the score entry is missing
+   * @throws {MalformedResponseError} If the RPC response cannot be parsed
+   * @throws {NetworkError} If the RPC endpoint cannot be reached
    */
   async getScore(subjectAddress: string): Promise<ScoreRecord> {
-    // 1. Create RPC server
-    const server = new SorobanRpc.Server(this.config.rpcUrl);
-
-    // 2. Instantiate the credit-oracle contract
+    const server = this.createServer();
     const contract = new Contract(this.config.creditOracleId);
 
-    // 3. Build a read-only transaction — use a well-known funded account as the fee source
-    //    for simulation; no actual submission occurs.
     const sourceAccount = new Account(this.config.simAccount, "0");
     const tx = new TransactionBuilder(sourceAccount, {
       fee: BASE_FEE,
@@ -203,28 +249,10 @@ export class EduchainAcademySDK {
       .setTimeout(30)
       .build();
 
-    // 4. Simulate to get the return value without submitting
-    const sim = await server.simulateTransaction(tx);
+    const sim = await this.simulate(server, tx);
+    this.checkSimulation(sim, subjectAddress);
 
-    if (SorobanRpc.Api.isSimulationError(sim)) {
-      if (sim.error && sim.error.includes("score not computed")) {
-        throw new ScoreNotComputedError(subjectAddress);
-      }
-      throw new Error(`Simulation failed: ${sim.error}`);
-    }
-
-    if (!SorobanRpc.Api.isSimulationSuccess(sim)) {
-      throw new Error("Simulation returned unexpected response");
-    }
-
-    const resultScVal = sim.result?.retval;
-    if (!resultScVal) {
-      throw new Error("No return value in simulation result");
-    }
-
-    // 5. Parse the ScoreRecord struct.
-    //    Soroban structs are returned as ScMap with symbol keys.
-    return parseScoreRecord(resultScVal, subjectAddress);
+    return parseScoreRecord(this.simulationRetval(sim), subjectAddress);
   }
 
   /**
@@ -233,15 +261,15 @@ export class EduchainAcademySDK {
    * Uses a read-only simulation against the identity-oracle contract.
    *
    * @param subjectAddress - Stellar G... address of the subject
-   * @param vcHash - SHA-256 hash of the credential
+   * @param vcHash - SHA-256 hash of the credential (Buffer or Uint8Array)
    * @returns true if the credential is valid and not revoked
    */
-  async verifyVC(subjectAddress: string, vcHash: Buffer): Promise<boolean> {
+  async verifyVC(subjectAddress: string, vcHash: Uint8Array): Promise<boolean> {
     if (vcHash.length !== 32) {
-      throw new Error("vcHash must be exactly 32 bytes");
+      throw new SdkError("vcHash must be exactly 32 bytes");
     }
 
-    const server = new SorobanRpc.Server(this.config.rpcUrl);
+    const server = this.createServer();
     const contract = new Contract(this.config.identityOracleId);
 
     const sourceAccount = new Account(this.config.simAccount, "0");
@@ -261,24 +289,19 @@ export class EduchainAcademySDK {
       .setTimeout(30)
       .build();
 
-    const sim = await server.simulateTransaction(tx);
+    const sim = await this.simulate(server, tx);
+    this.checkSimulation(sim);
 
-    if (SorobanRpc.Api.isSimulationError(sim)) {
-      throw new Error(`Simulation failed: ${sim.error}`);
+    const retval = this.simulationRetval(sim);
+    let result: unknown;
+    try {
+      result = scValToNative(retval);
+    } catch (err) {
+      throw new MalformedResponseError("verify_vc returned an undecodable value");
     }
 
-    if (!SorobanRpc.Api.isSimulationSuccess(sim)) {
-      throw new Error("Simulation returned unexpected response");
-    }
-
-    const resultScVal = sim.result?.retval;
-    if (!resultScVal) {
-      throw new Error("No return value in simulation result");
-    }
-
-    const result = scValToNative(resultScVal);
     if (typeof result !== "boolean") {
-      throw new Error("verify_vc returned a non-boolean result");
+      throw new MalformedResponseError("verify_vc returned a non-boolean result");
     }
 
     return result;
@@ -290,10 +313,10 @@ export class EduchainAcademySDK {
    * Uses a read-only simulation against the identity-oracle contract.
    *
    * @param subjectAddress - Stellar G... address of the subject
-   * @returns true if subject has ≥ 1 non-revoked credential
+   * @returns true if subject has at least one non-revoked credential
    */
   async isVerified(subjectAddress: string): Promise<boolean> {
-    const server = new SorobanRpc.Server(this.config.rpcUrl);
+    const server = this.createServer();
     const contract = new Contract(this.config.identityOracleId);
 
     const sourceAccount = new Account(this.config.simAccount, "0");
@@ -307,31 +330,82 @@ export class EduchainAcademySDK {
       .setTimeout(30)
       .build();
 
-    const sim = await server.simulateTransaction(tx);
+    const sim = await this.simulate(server, tx);
+    this.checkSimulation(sim);
 
-    if (SorobanRpc.Api.isSimulationError(sim)) {
-      throw new Error(`Simulation failed: ${sim.error}`);
+    const retval = this.simulationRetval(sim);
+    let result: unknown;
+    try {
+      result = scValToNative(retval);
+    } catch (err) {
+      throw new MalformedResponseError("is_verified returned an undecodable value");
     }
 
-    if (!SorobanRpc.Api.isSimulationSuccess(sim)) {
-      throw new Error("Simulation returned unexpected response");
+    if (typeof result !== "boolean") {
+      throw new MalformedResponseError("is_verified returned a non-boolean result");
     }
 
-    const resultScVal = sim.result?.retval;
-    if (!resultScVal) {
-      throw new Error("No return value in simulation result");
-    }
+    return result;
+  }
+}
 
-    return scValToNative(resultScVal) as boolean;
+/** Base class for every error raised by this SDK. */
+export class SdkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+/** The RPC endpoint could not be reached or returned a transport failure. */
+export class NetworkError extends SdkError {
+  readonly cause: unknown;
+
+  constructor(cause: unknown) {
+    super(
+      `Network request failed: ${
+        cause instanceof Error ? cause.message : String(cause)
+      }`,
+    );
+    this.cause = cause;
+  }
+}
+
+/** The contract call was simulated and rejected. */
+export class SimulationError extends SdkError {
+  constructor(detail: string) {
+    super(`Simulation failed: ${detail}`);
+  }
+}
+
+/** The contract reported that the requested on-chain entry does not exist. */
+export class EntryNotFoundError extends SimulationError {
+  constructor(detail: string) {
+    super(`on-chain entry not found: ${detail}`);
+  }
+}
+
+/** The RPC response did not match the shape the SDK expects. */
+export class MalformedResponseError extends SdkError {
+  constructor(detail: string) {
+    super(`Malformed RPC response: ${detail}`);
   }
 }
 
 /** Thrown when get_score is called for an address that has no computed score yet. */
-export class ScoreNotComputedError extends Error {
+export class ScoreNotComputedError extends SimulationError {
   constructor(address: string) {
-    super(`No score computed for address: ${address}`);
-    this.name = "ScoreNotComputedError";
+    super(`score not computed for address: ${address}`);
   }
+}
+
+function numericField(value: unknown, field: string): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    throw new MalformedResponseError(`${field} is not a finite number`);
+  }
+  return parsed;
 }
 
 /**
@@ -339,18 +413,53 @@ export class ScoreNotComputedError extends Error {
  * Returns the ScoreRecord if Some, throws ScoreNotComputedError if None.
  */
 function parseScoreRecord(scVal: xdr.ScVal, subjectAddress: string): ScoreRecord {
-  const native = scValToNative(scVal);
-  // Option::None is represented as null/undefined by scValToNative
+  let native: unknown;
+  try {
+    native = scValToNative(scVal);
+  } catch (err) {
+    throw new MalformedResponseError("get_score returned an undecodable value");
+  }
+
+  // Option::None is represented as null/undefined by scValToNative.
   if (native === null || native === undefined) {
     throw new ScoreNotComputedError(subjectAddress);
   }
+
+  if (typeof native !== "object" || Array.isArray(native)) {
+    throw new MalformedResponseError("get_score returned a non-struct value");
+  }
+
   const raw = native as Record<string, unknown>;
+  const required = [
+    "score",
+    "last_updated",
+    "vc_count",
+    "repayment_rate",
+    "tx_volume_30d",
+  ];
+  for (const field of required) {
+    if (!Object.prototype.hasOwnProperty.call(raw, field)) {
+      throw new MalformedResponseError(
+        `get_score result is missing field: ${field}`,
+      );
+    }
+  }
+
+  let txVolume30d: bigint;
+  try {
+    txVolume30d = BigInt(raw["tx_volume_30d"] as any);
+  } catch (err) {
+    throw new MalformedResponseError(
+      "tx_volume_30d is not a bigint-compatible value",
+    );
+  }
+
   return {
-    score: Number(raw["score"]),
-    lastUpdated: Number(raw["last_updated"]),
-    vcCount: Number(raw["vc_count"]),
-    repaymentRate: Number(raw["repayment_rate"]),
-    txVolume30d: BigInt(raw["tx_volume_30d"] as bigint),
+    score: numericField(raw["score"], "score"),
+    lastUpdated: numericField(raw["last_updated"], "last_updated"),
+    vcCount: numericField(raw["vc_count"], "vc_count"),
+    repaymentRate: numericField(raw["repayment_rate"], "repayment_rate"),
+    txVolume30d,
   };
 }
 

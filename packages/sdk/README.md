@@ -41,7 +41,7 @@ interface ScoreRecord {
 }
 ```
 
-### `verifyVC(subjectAddress: string, vcHash: Buffer): Promise<boolean>`
+### `verifyVC(subjectAddress: string, vcHash: Uint8Array): Promise<boolean>`
 
 Checks whether a specific 32-byte credential hash is valid for a subject. Uses a read-only simulation against the identity-oracle contract.
 
@@ -49,29 +49,30 @@ Checks whether a specific 32-byte credential hash is valid for a subject. Uses a
 const isValid = await sdk.verifyVC("G...", vcHash);
 ```
 
+`Buffer` is a subclass of `Uint8Array`, so passing a `Buffer` also works.
+
 ## SDK status
 
 | Method                           | Status         |
 | -------------------------------- | -------------- |
 | `getScore(address)`              | ✅ Implemented |
 | `verifyVC(subject, hash)`        | ✅ Implemented |
-| `isVerified(address)`            | 🚧 Open        |
-| `anchorDID(keypair, cid)`        | 🚧 Open        |
-| `issueVC(issuer, subject, hash)` | 🚧 Open        |
+| `isVerified(address)`            | ✅ Implemented |
+| `anchorDID(keypair, cid)`        | ✅ Implemented |
+| `issueVC(issuer, subject, hash)` | ✅ Implemented |
 | `revokeVC(issuer, hash)`         | 📋 Planned     |
-
-### Other methods (coming soon)
-
-- `anchorDID(subjectKeypair, didDocCid)` — anchor a DID document CID on-chain
-- `issueVC(issuerKeypair, subjectAddress, vcHash)` — anchor a verifiable credential
-- `isVerified(subjectAddress)` — check if a subject has any active VC
 
 ## Error handling
 
-`getScore()` can throw several types of errors. Applications should catch and distinguish between them:
+`getScore()` and the other read methods throw typed errors so applications can distinguish failure modes:
 
 ```typescript
-import { EduchainAcademySDK } from "@educhain-academy/sdk";
+import {
+  EduchainAcademySDK,
+  NetworkError,
+  ScoreNotComputedError,
+  SdkError,
+} from "@educhain-academy/sdk";
 
 const sdk = new EduchainAcademySDK({...});
 
@@ -79,29 +80,30 @@ try {
   const score = await sdk.getScore("G...");
   console.log(`Score: ${score.score}`);
 } catch (error) {
-  if (error instanceof SimulationError) {
-    // Contract rejected the call (e.g., invalid subject address)
-    console.error(`Contract error: ${error.message}`);
+  if (error instanceof ScoreNotComputedError) {
+    console.error("No score has been computed for this address yet");
   } else if (error instanceof NetworkError) {
-    // RPC endpoint unreachable or timeout
+    // RPC endpoint unreachable or timed out; safe to retry with backoff
     console.error(`Network issue: ${error.message}`);
+  } else if (error instanceof SdkError) {
+    // Contract rejection, missing entry, or malformed response
+    console.error(`SDK error: ${error.message}`);
   } else {
-    // Other errors (parsing, connection, etc.)
-    console.error(`Unexpected error: ${error.message}`);
+    throw error;
   }
 }
 ```
 
 ### Error types and handling
 
-| Error Type | Cause | Message Pattern | Recommended Action |
-|-----------|-------|-----------------|-------------------|
-| `SimulationError` | Contract call failed | `Simulation failed: ...` | Validate subject address format; check contract state |
-| `SimulationError` | Missing return value | `No return value in simulation result` | Verify RPC endpoint is compatible; check contract deployment |
-| `NetworkError` | RPC endpoint unreachable | `Failed to connect to RPC` | Retry with backoff; fallback to alternate RPC endpoint |
-| `NetworkError` | Request timeout | `Request timeout` | Increase timeout; check network connectivity |
-| Generic `Error` | Invalid subject address | `Invalid Stellar address` | Verify address starts with 'G' and is 56 chars |
-| Generic `Error` | Parsing failures | `Failed to parse response` | Log full response; file an issue if RPC format changed |
+| Error Type | Extends | Cause | Message Pattern | Recommended Action |
+|-----------|---------|-------|-----------------|-------------------|
+| `NetworkError` | `SdkError` | RPC unreachable or request failed | `Network request failed: ...` | Retry with backoff; fall back to another RPC endpoint |
+| `SimulationError` | `SdkError` | Contract call was simulated and rejected | `Simulation failed: ...` | Inspect contract state; validate arguments |
+| `EntryNotFoundError` | `SimulationError` | RPC reports the entry is missing | `Simulation failed: on-chain entry not found: ...` | Confirm the contract is deployed and the key exists |
+| `ScoreNotComputedError` | `SimulationError` | `get_score` returned `None` or reported no score | `Simulation failed: score not computed for address: ...` | Prompt the subject to complete scoring |
+| `MalformedResponseError` | `SdkError` | Response shape, field, or type was unexpected | `Malformed RPC response: ...` | Check RPC/SDK version compatibility; log the response |
+| `SdkError` | `Error` | Invalid arguments or transaction submission failure | Varies | Fix the call site; do not retry blindly |
 
 ### Common error scenarios
 
@@ -143,6 +145,23 @@ async function getScoreWithRetry(address: string, maxRetries = 3) {
   }
 }
 ```
+
+## Testing
+
+The constructor accepts an optional second argument: a factory that returns a
+Soroban RPC client. Tests can use it to inject a deterministic fake without
+network access:
+
+```typescript
+const sdk = new EduchainAcademySDK(config, () => ({
+  simulateTransaction: async () => ({
+    result: { retval: someScVal },
+  }),
+}));
+```
+
+`pnpm --filter @educhain-academy/sdk test` compiles the SDK and runs the
+`node:test` suite in `packages/sdk/test/`.
 
 ## Testnet contract addresses
 

@@ -4,7 +4,8 @@
   "description": "TypeScript SDK for the Educhain Academy Protocol",
   "main": "src/index.ts",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test test/sdk.test.js"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^12.0.0"
